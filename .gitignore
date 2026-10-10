@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+simulation/results/*.csv
+simulation/results/*.png
+!simulation/results/.gitkeep
