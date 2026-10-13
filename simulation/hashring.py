@@ -1,4 +1,4 @@
-"""Consistent hash ring (same hash and lookup as js/hashring.js)."""
+"""Consistent hash ring matching the browser hash logic in frontend/app.js."""
 
 from bisect import bisect_left
 
