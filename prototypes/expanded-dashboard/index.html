@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Interactive consistent hashing ring for a distributed cache: see which keys move when a node joins or leaves.">
+  <meta name="color-scheme" content="light dark">
+  <title>Consistent Hashing Cache Ring</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%232a78d6' stroke-width='3'/%3E%3C/svg%3E">
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar fixed-top app-navbar" aria-label="Main">
+    <div class="container-xl flex-nowrap gap-3">
+      <a class="navbar-brand d-flex align-items-center gap-2 me-0 text-truncate" href="#top">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5"/>
+          <circle class="brand-dot" cx="12" cy="3.5" r="2.5"/>
+          <circle class="brand-dot" cx="19.4" cy="16.2" r="2.5"/>
+          <circle class="brand-dot" cx="4.6" cy="16.2" r="2.5"/>
+        </svg>
+        <span class="text-truncate">Consistent Hashing Cache</span>
+      </a>
+      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+        <div class="nav-links d-none d-md-flex">
+          <a href="#ringSection">Ring</a>
+          <a href="#distributionSection">Distribution</a>
+          <a href="#simulationSection">Simulation</a>
+        </div>
+        <button id="themeToggle" class="btn btn-sm btn-outline-secondary theme-toggle ms-2" type="button" aria-label="Switch to dark mode">
+          <!-- Moon: shown in light mode -->
+          <svg class="icon-dark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q14 0 27.5 1t26.5 3q-41 29-65.5 75.5T444-660q0 90 63 153t153 63q55 0 101-24.5t75-65.5q2 13 3 26.5t1 27.5q0 150-105 255T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/></svg>
+          <!-- Sun: shown in dark mode -->
+          <svg class="icon-light" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" aria-hidden="true"><path d="M565-395q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35Zm-226.5 56.5Q280-397 280-480t58.5-141.5Q397-680 480-680t141.5 58.5Q680-563 680-480t-58.5 141.5Q563-280 480-280t-141.5-58.5ZM200-440H40v-80h160v80Zm720 0H760v-80h160v80ZM440-760v-160h80v160h-80Zm0 720v-160h80v160h-80ZM256-650l-101-97 57-59 96 100-52 56Zm492 496-97-101 53-55 101 97-57 59Zm-98-550 97-101 59 57-100 96-56-52ZM154-212l101-97 55 53-97 101-59-57Zm326-268Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <noscript>
+    <div class="alert alert-warning rounded-0 mb-0" role="alert">
+      The hash ring is drawn with JavaScript. Enable it to use this page.
+    </div>
+  </noscript>
+
+  <main id="top" class="container-xl py-4">
+    <header class="page-header">
+      <p class="eyebrow">Distributed cache</p>
+      <h1>What moves when the cache tier changes size?</h1>
+      <p class="text-body-secondary mb-0 lead-copy">
+        Every cache node and every key is hashed onto the same 32-bit ring. A key is served by the
+        first node clockwise from it. Add or remove a node and only the keys in the affected arcs
+        change owner, each of those is a cold miss that falls through to the database.
+      </p>
+    </header>
+
+    <div class="row g-3 g-lg-4" id="ringSection">
+      <!-- Ring -->
+      <div class="col-lg-7">
+        <section class="card h-100">
+          <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <h2 class="card-heading mb-0">Hash ring</h2>
+              <div class="d-flex gap-2">
+                <button id="addNode" class="btn btn-sm btn-primary" type="button">Add node</button>
+                <button id="reset" class="btn btn-sm btn-outline-secondary" type="button">Reset</button>
+              </div>
+            </div>
+            <div id="legend" class="legend mb-2" aria-label="Cache nodes"></div>
+            <svg id="ring" class="ring" viewBox="10 45 580 510" role="img"
+                 aria-label="Hash ring showing cache nodes and the keys each one owns"></svg>
+            <p class="small text-body-secondary mb-0">
+              Outer band: the arc each node owns. Inner dots: keys, coloured by owner.
+              Hashes increase clockwise from 0 at the top. After a change, keys that moved are
+              enlarged and outlined, the rest are dimmed.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Controls and change summary -->
+      <div class="col-lg-5">
+        <div class="d-flex flex-column gap-3 gap-lg-4 h-100">
+          <section class="card" aria-live="polite">
+            <div class="card-body">
+              <h2 class="card-heading">Last topology change</h2>
+              <p id="changeLabel" class="small text-body-secondary mb-3"></p>
+              <div class="row g-2 g-sm-3">
+                <div class="col-4 d-flex"><div class="stat-tile">
+                  <div class="stat-label">Consistent hashing</div>
+                  <div class="stat-value" id="movedConsistent">–</div>
+                  <div class="stat-note" id="movedConsistentNote">keys moved</div>
+                </div></div>
+                <div class="col-4 d-flex"><div class="stat-tile">
+                  <div class="stat-label">Modulo hashing</div>
+                  <div class="stat-value" id="movedModulo">–</div>
+                  <div class="stat-note" id="movedModuloNote">keys would move</div>
+                </div></div>
+                <div class="col-4 d-flex"><div class="stat-tile">
+                  <div class="stat-label">Theoretical minimum</div>
+                  <div class="stat-value" id="movedIdeal">–</div>
+                  <div class="stat-note" id="movedIdealNote">K ÷ N</div>
+                </div></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h2 class="card-heading">Ring settings</h2>
+              <label for="vnodes" class="form-label small mb-1 d-flex justify-content-between">
+                <span>Virtual nodes per cache node</span><span id="vnodesValue" class="tabular fw-semibold"></span>
+              </label>
+              <input id="vnodes" type="range" class="form-range" min="0" max="8" step="1">
+              <label for="keyCount" class="form-label small mb-1 mt-2 d-flex justify-content-between">
+                <span>Keys</span><span id="keyCountValue" class="tabular fw-semibold"></span>
+              </label>
+              <input id="keyCount" type="range" class="form-range" min="50" max="1000" step="50">
+              <button id="newKeys" class="btn btn-sm btn-outline-secondary mt-2" type="button">Generate a new key set</button>
+            </div>
+          </section>
+
+          <section class="card flex-grow-1">
+            <div class="card-body">
+              <h2 class="card-heading">Look up a key</h2>
+              <input id="lookupKey" type="text" class="form-control font-monospace"
+                     placeholder="e.g. session:9f2c" maxlength="128" autocomplete="off"
+                     autocapitalize="off" spellcheck="false" aria-label="Key to look up">
+              <div id="lookupResult" class="small mt-2 text-body-secondary">
+                Type any key to see its hash, its position on the ring and the node that serves it.
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 g-lg-4 mt-0" id="distributionSection">
+      <!-- Distribution -->
+      <div class="col-lg-6">
+        <section class="card h-100">
+          <div class="card-body">
+            <h2 class="card-heading">Keys per node</h2>
+            <p class="small text-body-secondary">
+              Count, share of all keys and deviation from a perfectly even split.
+            </p>
+            <div id="distribution" class="bars"></div>
+            <div class="row g-2 g-sm-3 mt-2">
+              <div class="col-4 d-flex"><div class="stat-tile">
+                <div class="stat-label">Std deviation</div>
+                <div class="stat-value stat-value-sm" id="statStd">–</div>
+              </div></div>
+              <div class="col-4 d-flex"><div class="stat-tile">
+                <div class="stat-label">Coeff. of variation</div>
+                <div class="stat-value stat-value-sm" id="statCv">–</div>
+              </div></div>
+              <div class="col-4 d-flex"><div class="stat-tile">
+                <div class="stat-label">Busiest ÷ mean</div>
+                <div class="stat-value stat-value-sm" id="statPeak">–</div>
+              </div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Moved keys -->
+      <div class="col-lg-6">
+        <section class="card h-100">
+          <div class="card-body">
+            <h2 class="card-heading">Keys that moved</h2>
+            <p id="movedCaption" class="small text-body-secondary"></p>
+            <div class="table-scroll">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr><th>Key</th><th class="d-none d-sm-table-cell">Hash</th><th>From</th><th>To</th></tr>
+                </thead>
+                <tbody id="movedRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Live simulation -->
+    <section class="section-block" id="simulationSection" aria-labelledby="simHeading">
+      <p class="eyebrow">Live simulation</p>
+      <h2 id="simHeading" class="section-heading">Hit ratio through a scale-out</h2>
+      <p class="text-body-secondary lead-copy">
+        A skewed read workload over 10,000 keys runs against four LRU cache nodes, then
+        <span class="text-nowrap">cache-5</span> joins. The same requests are routed by consistent
+        hashing and by <code>hash mod N</code>. It runs in your browser on the same hash ring,
+        change a setting and every chart redraws.
+      </p>
+
+      <div class="card mb-3 mb-lg-4">
+        <div class="card-body">
+          <div class="row g-3 align-items-end">
+            <div class="col-sm-6 col-lg-3">
+              <label for="simCapacity" class="form-label small mb-1 d-flex justify-content-between">
+                <span>Cache entries per node</span><span id="simCapacityValue" class="tabular fw-semibold"></span>
+              </label>
+              <input id="simCapacity" type="range" class="form-range" min="250" max="2500" step="250" value="1000">
+            </div>
+            <div class="col-sm-6 col-lg-3">
+              <label for="simScaleOut" class="form-label small mb-1 d-flex justify-content-between">
+                <span>cache-5 joins at request</span><span id="simScaleOutValue" class="tabular fw-semibold"></span>
+              </label>
+              <input id="simScaleOut" type="range" class="form-range" min="10000" max="50000" step="5000" value="30000">
+            </div>
+            <div class="col-sm-6 col-lg-2">
+              <label for="simZipf" class="form-label small mb-1 d-flex justify-content-between">
+                <span>Workload skew</span><span id="simZipfValue" class="tabular fw-semibold"></span>
+              </label>
+              <input id="simZipf" type="range" class="form-range" min="0.6" max="1.4" step="0.1" value="1.1">
+            </div>
+            <div class="col-sm-6 col-lg-2">
+              <label for="simVnodes" class="form-label small mb-1">Virtual nodes per node</label>
+              <select id="simVnodes" class="form-select form-select-sm">
+                <option value="1">1</option>
+                <option value="10">10</option>
+                <option value="50">50</option>
+                <option value="150" selected>150</option>
+              </select>
+            </div>
+            <div class="col-lg-2 d-grid d-sm-block text-lg-end">
+              <button id="simReseed" class="btn btn-sm btn-primary" type="button">New workload</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 g-lg-4">
+        <div class="col-12">
+          <section class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h3 class="card-heading mb-0">Cache hit ratio over time</h3>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                  <div class="chart-legend">
+                    <span><span class="line-key key-consistent"></span>Consistent hashing</span>
+                    <span><span class="line-key key-modulo"></span>Modulo hashing</span>
+                  </div>
+                  <button id="simReplay" class="btn btn-sm btn-outline-secondary" type="button">Replay</button>
+                </div>
+              </div>
+              <svg id="simTimeline" class="timeline" role="img"
+                   aria-label="Line chart of cache hit ratio over time for consistent and modulo hashing"></svg>
+              <p id="simTimelineNote" class="small text-body-secondary mb-0 mt-2"></p>
+            </div>
+          </section>
+        </div>
+
+        <div class="col-lg-7">
+          <section class="card h-100" aria-live="polite">
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h3 class="card-heading mb-0">Hit vs. miss ratio</h3>
+                <div class="chart-legend">
+                  <span><span class="swatch swatch-hit"></span>Hit</span>
+                  <span><span class="swatch swatch-miss"></span>Miss</span>
+                </div>
+              </div>
+              <p id="simPhaseNote" class="small text-body-secondary"></p>
+              <div id="simHitMiss" class="stacked-bars"></div>
+              <div class="row g-3 mt-2">
+                <div class="col-6 d-flex"><div class="stat-tile">
+                  <div class="stat-label">Keys remapped, consistent hashing</div>
+                  <div class="stat-value stat-value-sm" id="simRemapConsistent">–</div>
+                </div></div>
+                <div class="col-6 d-flex"><div class="stat-tile">
+                  <div class="stat-label">Keys remapped, modulo hashing</div>
+                  <div class="stat-value stat-value-sm" id="simRemapModulo">–</div>
+                </div></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col-lg-5">
+          <section class="card h-100">
+            <div class="card-body">
+              <h3 class="card-heading">Evenness by virtual-node count</h3>
+              <p class="small text-body-secondary">
+                Coefficient of variation of keys per node for the ring at the top of the page.
+                Lower is more even. Select a row to apply that setting to the ring.
+              </p>
+              <div id="uniformity" class="bar-rows"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Distributed Cache with Consistent Hashing © 2026
+    </footer>
+  </main>
+
+  <div id="tooltip" class="viz-tooltip" role="tooltip" hidden></div>
+
+  <script src="js/hashring.js" defer></script>
+  <script src="js/simulation.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script src="js/sim-view.js" defer></script>
+</body>
+</html>
