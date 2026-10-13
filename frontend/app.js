@@ -5,18 +5,23 @@ let previousOwners = null;
 const ringSvg = document.querySelector("#ring");
 
 function hash32(text) {
-  // FNV-1a 32-bit, for a small deterministic browser demonstration.
+  // FNV-1a over UTF-8, followed by the same 32-bit finalizer as the Python model.
   let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
+  for (const byte of new TextEncoder().encode(text)) {
+    h ^= byte;
     h = Math.imul(h, 0x01000193);
   }
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return h >>> 0;
 }
 function ringPositions() {
   const positions = [];
   nodes.forEach((node) => {
-    for (let v = 0; v < virtualNodes; v++) positions.push({ position: hash32(`${node}#v${v}`), node, virtual: v });
+    for (let v = 0; v < virtualNodes; v++) positions.push({ position: hash32(`${node}#${v}`), node, virtual: v });
   });
   return positions.sort((a, b) => a.position - b.position);
 }

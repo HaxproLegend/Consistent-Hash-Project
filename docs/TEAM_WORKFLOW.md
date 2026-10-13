@@ -1,16 +1,28 @@
 # Team workflow
 
-## Suggested split
+## Split the work
 
-- **Aranya:** frontend interactions and visual design; review Python outputs.
-- **Madhur:** Python simulation, dataset preparation, and charts; review frontend routing behavior.
-- **Together:** agree on key construction, hash/ring assumptions, hit-ratio method, and final conclusions.
+- **Frontend owner:** improve the runnable browser demo and review the expanded dashboard prototype.
+- **Analysis owner:** document the dataset, prepare permitted sample data, and improve the Python simulation and charts.
+- **Together:** agree on the key format, hash behavior, workload assumptions, and interpretation of results. Both teammates should be able to explain the full model.
 
-Treat this as a starting suggestion and adjust it together. Both partners should be able to explain the core model and results.
+Swap review responsibilities regularly so each teammate understands both parts.
 
-## Before publishing
+## GitHub routine
 
-- Replace synthetic demo keys with the documented dataset process for analysis.
-- Check all generated results against raw outputs.
-- Do not claim the target hit ratio was reached until measured.
-- Keep GitHub Pages hosting separate from Python execution.
+1. Start from an up-to-date `main` branch (`git switch main`, then `git pull`).
+2. Create a focused branch for one task.
+3. Make small changes and commit them with a clear summary.
+4. Push the branch and open a pull request.
+5. Have the other teammate review the changed files and run instructions before merging.
+6. After merge, return to `main` and pull before starting the next task.
+
+Coordinate before editing shared files such as the README. Do not share account passwords or access tokens.
+
+## Before publishing results
+
+- Record the dataset source, version/date range, relevant fields, usage terms, and preprocessing.
+- Re-run the simulation from a clean environment and retain its configuration and CSV results.
+- Keep synthetic previews distinct from dataset-based measurements.
+- Do not claim the 90% hit-ratio target was met unless the measured result supports it.
+- GitHub Pages can host the static browser demo; run the Python analysis separately.
