@@ -424,7 +424,7 @@ def main(argv=None):
     print("\nUniformity")
     print(stats.round(2).to_string(index=False))
     print(f"\nCache simulation: {config.num_requests:,} requests, "
-          f"{NEW_NODE} joins at {config.scale_out_at:,}")
+        f"{NEW_NODE} joins at {config.scale_out_at:,}")
     print(summary.round(4).to_string(index=False))
     print(f"\nWrote charts and CSVs to {output_dir}")
     return 0
