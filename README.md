@@ -2,47 +2,49 @@
 
 **Project ID:** PST_AD_157 · **Track:** Application Development (stretch)
 
-This project demonstrates how a cache assigns keys to servers and how ownership changes when a server joins or leaves. It includes a small browser demo and a Python simulation. It is an educational model, not a production cache service.
+This educational project shows how a cache assigns keys to servers and how ownership changes when a server joins or leaves. It includes an interactive browser demo and a Python simulation. It is not a production cache service.
 
-## Current status
+## Project status
 
-- [x] Local repository and basic browser demo
-- [x] Python model for key distribution, movement, and a synthetic cache workload
+- [x] Interactive browser demo with ring view, node controls, key lookup, virtual nodes, distribution charts, and a cache simulation
+- [x] Python model for key distribution, remapping, and a synthetic cache workload
 - [ ] Identify and document the Wikipedia Pageviews Request Sample Dataset and its permitted use
 - [ ] Connect the documented dataset to the analysis
 - [ ] Review reproducible results and assess the 90% hit-ratio target
-- [ ] Finish and review the expanded dashboard prototype
 - [ ] Prepare the report, presentation, and GitHub Pages deployment
 
-The simulation currently generates synthetic keys and a synthetic popularity-skewed request workload. It does not yet use the Wikipedia dataset. A preview chart generated from the synthetic workload showed an 86.2% hit ratio in its post-scale-out window, below the 90% target. Re-run the analysis and record its settings before using any number in the final report.
+The Python simulation currently uses synthetic keys and a synthetic popularity-skewed request workload. It does not yet use the Wikipedia dataset. Record the settings and re-run the analysis before using its numbers in the final report.
 
 ## Project layout
 
 ```text
-frontend/                         Runnable browser demo
+frontend/                         Browser demo and its JavaScript modules
+  assets/css/                     Demo styles
+  assets/img/                     Theme icons
+  js/                             Hash ring, browser logic, and cache simulation
+  tests/                          JavaScript tests and shared hash vectors
+  vendor/                         Local Bootstrap stylesheet
 simulation/                       Python hash ring and cache analysis
-simulation/data/                  Dataset source and preprocessing notes
-simulation/results/               Generated charts and CSVs (ignored by Git)
-simulation/tests/                 Python checks and shared hash vectors
+  data/                           Dataset source and preprocessing notes
+  results/                        Generated charts and CSVs (ignored by Git)
+  tests/                          Python checks and shared hash vectors
 docs/                             Team workflow notes
-prototypes/expanded-dashboard/    Preserved, unfinished dashboard design
+prototypes/expanded-dashboard/    Early preserved dashboard design
 ```
-
-The expanded dashboard is kept as a prototype because its HTML refers to JavaScript modules that were not included. The runnable demo is `frontend/index.html`.
 
 ## Run the browser demo
 
-Open `frontend/index.html` in a browser. To serve it locally instead:
+Open `frontend/index.html` in a browser. To serve it locally from the project root:
 
 ```bash
-python3 -m http.server 8000 --directory frontend
+npm start
 ```
 
-Then visit `http://localhost:8000`.
+Then visit `http://localhost:8000`. The project overview is at `frontend/project.html`.
 
 ## Run the Python simulation
 
-From the repository root, create and activate a virtual environment, then install the packages:
+From the project root, create and activate the virtual environment, then install the packages:
 
 ```bash
 python3 -m venv .venv
@@ -56,13 +58,11 @@ Run the analysis:
 python simulation/cache_simulation.py
 ```
 
-It writes charts and CSV files to `simulation/results/`. The default run uses 10,000 synthetic keys, four cache nodes before scale-out, a fifth node joining halfway through 60,000 requests, and a least-recently-used cache model. Use `python simulation/cache_simulation.py --help` to see options.
+It writes charts and CSV files to `simulation/results/`. The default run uses 10,000 synthetic keys, four cache nodes before scale-out, a fifth node joining halfway through 60,000 requests, and a least-recently-used cache model. Use `python simulation/cache_simulation.py --help` to see the options.
 
-To run the included Python checks:
+## Tests
 
-```bash
-python -m unittest discover -s simulation/tests -v
-```
+With Node.js 18 or newer, run the browser model checks with `npm test`. With the Python environment activated, run `npm run test:python`.
 
 ## Model notes
 

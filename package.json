@@ -1,0 +1,15 @@
+{
+  "name": "consistent-hashing-cache",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive consistent hashing demo with a Python cache simulation.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8000 --directory frontend",
+    "test": "node --test frontend/tests/",
+    "test:python": "python3 -m unittest discover -s simulation/tests -v",
+    "simulation": "python3 simulation/cache_simulation.py"
+  }
+}
