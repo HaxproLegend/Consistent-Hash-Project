@@ -428,7 +428,3 @@ def main(argv=None):
     print(summary.round(4).to_string(index=False))
     print(f"\nWrote charts and CSVs to {output_dir}")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
