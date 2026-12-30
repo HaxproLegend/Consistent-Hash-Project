@@ -4,6 +4,5 @@ __pycache__/
 venv/
 node_modules/
 .DS_Store
-simulation/results/*.csv
-simulation/results/*.png
+simulation/results/**
 !simulation/results/.gitkeep

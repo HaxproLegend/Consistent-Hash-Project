@@ -5,145 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Documentation: a distributed cache with consistent hashing, its features and how to run it.">
   <title>Distributed Cache with Consistent Hashing · Docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@600;800&display=swap" rel="stylesheet">
   <!-- Bootstrap is loaded from the project folder, so the page works offline -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
-  <style>
-    /* Page colours */
-    :root {
-      --ink: #1f2937;
-      --muted: #5b6678;
-      --line: #e5e7eb;
-      --brand: #1d4ed8;
-      --tint: #f3f5fa;
-      --bar: 52px;
-    }
-    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 12px); }
-    body {
-      background: white;
-      color: var(--ink);
-      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-      font-size: 15px;
-      line-height: 1.55;
-      padding-top: var(--bar);
-    }
-    /* Fixed top bar */
-    .topbar {
-      background: white;
-      border-bottom: 1px solid var(--line);
-      min-height: var(--bar);
-      padding-top: 0;
-      padding-bottom: 0;
-    }
-    .topbar .navbar-brand { font-size: 16px; font-weight: 700; color: var(--ink); }
-    .topbar .tag { color: var(--muted); font-size: 13px; }
-    /* Two columns: contents list and the document */
-    .layout {
-      display: grid;
-      grid-template-columns: 210px minmax(0, 1fr);
-      gap: 32px;
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 0 20px;
-    }
-    /* Contents list */
-    .toc {
-      position: sticky;
-      top: var(--bar);
-      align-self: start;
-      max-height: calc(100vh - var(--bar));
-      overflow-y: auto;
-      padding: 18px 0;
-      border-right: 1px solid var(--line);
-      font-size: 14px;
-    }
-    .toc-title {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: .06em;
-      text-transform: uppercase;
-      margin-bottom: 6px;
-    }
-    .toc a {
-      display: block;
-      padding: 3px 12px 3px 0;
-      color: var(--ink);
-      text-decoration: none;
-    }
-    .toc a:hover { color: var(--brand); }
-    .toc a.sub { padding-left: 14px; color: var(--muted); font-size: 13px; }
-    /* Document text */
-    .doc { padding: 18px 0 32px; }
-    .doc h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
-    .doc h2 {
-      font-size: 20px;
-      font-weight: 700;
-      margin: 26px 0 10px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid var(--line);
-    }
-    .doc h3 { font-size: 16px; font-weight: 700; margin: 18px 0 4px; }
-    .doc p { margin-bottom: 8px; }
-    .doc ul, .doc ol { margin-bottom: 8px; padding-left: 20px; }
-    .doc li { margin-bottom: 2px; }
-    .lead-line { color: var(--muted); margin-bottom: 0; }
-    /* Tables */
-    .doc table { width: 100%; margin-bottom: 10px; font-size: 14px; border-collapse: collapse; }
-    .doc th, .doc td { padding: 6px 10px; border: 1px solid var(--line); vertical-align: top; text-align: left; }
-    .doc th { background: var(--tint); font-weight: 600; white-space: nowrap; }
-    .table-wrap { overflow-x: auto; }
-    /* "Try it" note under each feature */
-    .try {
-      border-left: 3px solid var(--brand);
-      background: var(--tint);
-      padding: 5px 10px;
-      font-size: 14px;
-    }
-    /* Inline code and command blocks */
-    code {
-      background: var(--tint);
-      color: #4338ca;
-      padding: 1px 5px;
-      border-radius: 4px;
-      font-size: 13px;
-      white-space: nowrap;
-    }
-    pre {
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 10px 14px;
-      border-radius: 6px;
-      font-size: 13px;
-      overflow-x: auto;
-      margin-bottom: 10px;
-    }
-    pre code { background: none; color: inherit; padding: 0; white-space: pre; }
-    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding-top: 10px; margin-top: 26px; }
-    /* Phones and small tablets: contents list moves above the document */
-    @media (max-width: 767.98px) {
-      .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 14px; }
-      .doc th { white-space: normal; }
-      .toc {
-        position: static;
-        max-height: none;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-        padding: 12px 0;
-        columns: 2;
-      }
-      .toc-title { column-span: all; }
-      .toc a.sub { display: none; }
-      .doc h1 { font-size: 22px; }
-    }
-  </style>
+  <link href="assets/css/docs.css" rel="stylesheet">
 </head>
 <body>
 
   <!-- Fixed top bar -->
-  <nav class="navbar fixed-top topbar">
-    <div class="container-fluid flex-nowrap" style="max-width: 1080px; padding: 0 20px">
-      <a class="navbar-brand text-truncate me-2" href="#top">Consistent Hashing Cache <span class="tag fw-normal">Docs</span></a>
-      <a class="btn btn-primary btn-sm flex-shrink-0" href="index.html">Open demo</a>
+  <nav class="navbar fixed-top topbar" aria-label="Main">
+    <div class="container-fluid flex-nowrap" style="max-width: 1120px; padding: 0 24px">
+      <a class="navbar-brand text-truncate me-2" href="#top">// Consistent Hashing Cache <span class="tag">Docs</span></a>
+      <div class="d-flex gap-2 flex-shrink-0">
+        <a class="btn me-2" href="presentation.html">Slides</a>
+        <a class="btn" href="index.html">Open demo ↗</a>
+      </div>
     </div>
   </nav>
 
@@ -166,11 +44,14 @@
       <a class="sub" href="#f-responsive">Responsive Design</a>
       <a class="sub" href="#f-theme">Theme Support</a>
       <a href="#run">How to Run</a>
+      <a href="#demo">Quick Demo</a>
       <a href="#files">Project Files</a>
+      <a href="presentation.html">Slide Deck ↗</a>
     </nav>
 
     <!-- Document -->
     <main class="doc">
+      <p class="eyebrow">PST_AD_157 // Documentation</p>
       <h1>Distributed Cache with Consistent Hashing</h1>
       <p class="lead-line">
         An interactive demo of how a cache spreads keys across servers, and
@@ -211,14 +92,18 @@
 
       <!-- Results -->
       <h2 id="results">Results</h2>
-      <p>Going from 4 servers to 5, with the same keys and the same traffic:</p>
+      <p>Measured with the default synthetic workload: 10,000 keys, 60,000 requests,
+         1,000 LRU entries per node, 150 virtual nodes per node, seed 42, 4 → 5 servers:</p>
       <div class="table-wrap">
         <table>
-          <tr><th>Method</th><th>Keys that moved</th><th>Cache hits right after</th></tr>
-          <tr><td>Consistent hashing</td><td>about 20%</td><td>about 86%</td></tr>
-          <tr><td>Simple <code>mod N</code></td><td>about 80%</td><td>about 70%</td></tr>
+          <tr><th>Method</th><th>Keys that moved</th><th>Steady state</th><th>First 2,000 requests after scale-out</th></tr>
+          <tr><td>Consistent hashing</td><td>19.92%</td><td>90.89%</td><td>86.25%</td></tr>
+          <tr><td>Simple <code>mod N</code></td><td>79.61%</td><td>91.01%</td><td>71.30%</td></tr>
         </table>
       </div>
+      <p>These are synthetic numbers. A documented CC0 Wikipedia Pageviews sample and a full
+         assessment of the 90% hit-ratio target are in <code>docs/RESULTS.md</code> and
+         <code>docs/DATASET.md</code>.</p>
 
       <!-- Features -->
       <h2 id="features">Features</h2>
@@ -320,11 +205,15 @@
       <pre><code>npm start</code></pre>
 
       <h3>2. Run the Python analysis (optional)</h3>
-      <p>Repeats the experiment in Python and saves charts and CSV files in <code>simulation/results/</code>.</p>
+      <p>Repeats the experiment in Python and saves charts, CSVs and <code>run_config.json</code>
+         in <code>simulation/results/</code>. Pass <code>--dataset</code> to use the documented
+         CC0 Wikipedia Pageviews sample or a full hourly dump.</p>
       <pre><code>python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r simulation/requirements.txt
-python simulation/cache_simulation.py</code></pre>
+npm run simulation
+# or with the documented dataset sample:
+python simulation/cache_simulation.py --dataset simulation/data/pageviews_sample.csv --dataset-domain ar --capacity 50</code></pre>
 
       <h3>3. Run the tests (optional)</h3>
       <p>The Python tests need the virtual environment from step 2.</p>
@@ -346,13 +235,16 @@ npm run test:python</code></pre>
       <div class="table-wrap">
         <table>
           <tr><th>Path</th><th>Contents</th></tr>
-          <tr><td><code>frontend/index.html</code></td><td>The demo page</td></tr>
+          <tr><td><code>frontend/index.html</code></td><td>The interactive demo</td></tr>
           <tr><td><code>frontend/project.html</code></td><td>This document</td></tr>
-          <tr><td><code>frontend/assets/</code></td><td>Styles and theme icons</td></tr>
+          <tr><td><code>frontend/presentation.html</code></td><td>12-slide presentation (← / → to navigate, print to PDF)</td></tr>
+          <tr><td><code>frontend/assets/</code></td><td>Demo and docs styles</td></tr>
           <tr><td><code>frontend/js/</code></td><td>Hash ring, simulation and charts</td></tr>
           <tr><td><code>frontend/vendor/</code></td><td>Bootstrap stylesheet</td></tr>
-          <tr><td><code>simulation/</code></td><td>Python version and generated charts</td></tr>
-          <tr><td><code>frontend/tests/</code> and <code>simulation/tests/</code></td><td>JavaScript and Python tests</td></tr>
+          <tr><td><code>simulation/</code></td><td>Python version, CC0 dataset sample and generated charts</td></tr>
+          <tr><td><code>frontend/tests/</code> and <code>simulation/tests/</code></td><td>23 JS + 22 Python tests and shared hash vectors</td></tr>
+          <tr><td><code>docs/REPORT.md</code>, <code>RESULTS.md</code>, <code>DATASET.md</code>, <code>DEPLOYMENT.md</code></td><td>Report, measurements, dataset provenance and Pages setup</td></tr>
+          <tr><td><code>.github/workflows/pages.yml</code></td><td>Automatic GitHub Pages deployment</td></tr>
         </table>
       </div>
 

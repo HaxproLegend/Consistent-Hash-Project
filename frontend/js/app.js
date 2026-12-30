@@ -536,9 +536,14 @@
     // Switch theme and update the button label.
     const apply = (theme) => {
       root.dataset.bsTheme = theme;
-      const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+      document.body.dataset.theme = theme;
+      const next = theme === 'dark' ? 'light' : 'dark';
+      const label = `Switch to ${next} mode`;
       button.setAttribute('aria-label', label);
+      button.setAttribute('aria-pressed', String(theme === 'dark'));
       button.title = label;
+      const text = button.querySelector('[data-theme-label]');
+      if (text) text.textContent = next === 'dark' ? 'Dark' : 'Light';
     };
     apply(stored || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
     button.addEventListener('click', () => {

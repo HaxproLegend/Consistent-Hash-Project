@@ -1,11 +1,14 @@
 """Key distribution and cache hit/miss analysis for a consistent hash ring."""
 
 import argparse
+import csv
+import gzip
+import json
 import sys
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
 import matplotlib
 
@@ -36,6 +39,9 @@ class Config:
     ring_vnodes: int = 150
     window: int = 500
     seed: int = 42
+    dataset_path: Optional[Path] = None
+    dataset_domain: str = "en"
+    dataset_limit: int = 10_000
 
     @property
     def steady_window(self) -> int:
@@ -70,18 +76,22 @@ class Config:
                 f"each side: expected {self.window}..{self.num_requests - self.window}, "
                 f"got {self.scale_out_at}"
             )
+        if self.dataset_limit < 1:
+            raise ValueError(f"dataset limit must be at least 1, got {self.dataset_limit}")
+        if self.dataset_path is not None and not Path(self.dataset_path).is_file():
+            raise ValueError(f"dataset file not found: {self.dataset_path}")
 
 
 # Colours match the browser visualisation (same node -> same colour).
-SURFACE = "#fcfcfb"
-INK = "#0b0b0b"
-INK_SECONDARY = "#52514e"
-MUTED = "#898781"
-GRID = "#e1e0d9"
-AXIS = "#c3c2b7"
-NODE_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
-HIT_COLOR, MISS_COLOR = "#2a78d6", "#eb6834"
-STRATEGY_COLORS = {"Consistent hashing": "#1baf7a", "Modulo hashing": "#4a3aa7"}
+SURFACE = "#111111"
+INK = "#f0f0f0"
+INK_SECONDARY = "#a5a5a5"
+MUTED = "#666666"
+GRID = "#272727"
+AXIS = "#3a3a3a"
+NODE_COLORS = ["#e8ff00", "#ff4d00", "#4de0c0", "#7aa2ff"]
+HIT_COLOR, MISS_COLOR = "#e8ff00", "#ff4d00"
+STRATEGY_COLORS = {"Consistent hashing": "#4de0c0", "Modulo hashing": "#c792ff"}
 
 # Shared matplotlib style.
 CHART_STYLE = {
@@ -196,6 +206,79 @@ class LRUCache:
         return False
 
 
+# ---------------------------------------------------------------------------
+# Optional Wikimedia pageviews input
+# ---------------------------------------------------------------------------
+
+SKIP_PREFIXES = (
+    "Special:", "Category:", "Talk:", "User:", "User_talk:", "File:",
+    "Template:", "Help:", "Wikipedia:", "Portal:", "Draft:", "Module:",
+    "MediaWiki:", "Category_talk:", "Template_talk:",
+    # Localised namespace prefixes present in the Arabic Wikipedia sample.
+    "خاص:", "ملف:", "تصنيف:", "نقاش:", "مستخدم:", "قالب:", "مساعدة:", "ويكيبيديا:",
+)
+SKIP_TITLES = {"Main_Page", "الصفحة_الرئيسة", "الصفحة_الرئيسية", "-"}
+
+
+def load_pageviews(path, domain="en", limit=10_000):
+    """Read observed article popularity from a Wikimedia pageviews dump or CSV.
+
+    Accepts either a raw hourly `.gz` dump from
+    https://dumps.wikimedia.org/other/pageviews/ (space-separated columns:
+    domain_code, page_title, count_views, total_response_size) or a prepared
+    CSV with a header containing those first three columns. Returns `(keys,
+    popularity)` where keys are `domain:page_title` strings and `popularity`
+    is a normalised probability vector in the same order.
+
+    The top `limit` articles by `count_views` are kept so the keyspace and
+    runtime stay bounded on small machines. Namespace pages (Special:,
+    Category:, Talk:, ...) and `Main_Page` are excluded because they are not
+    cacheable article content.
+    """
+    path = Path(path)
+    rows = []
+    if path.suffix == ".gz":
+        opener = lambda: gzip.open(path, "rt", encoding="utf-8", errors="replace")
+    else:
+        opener = lambda: path.open("r", encoding="utf-8", errors="replace")
+
+    with opener() as handle:
+        first = handle.readline()
+        handle.seek(0)
+        is_csv = first.lstrip().lower().startswith(("domain_code", '"domain_code"'))
+        if is_csv:
+            reader = csv.DictReader(handle)
+            for row in reader:
+                rows.append((row["domain_code"], row["page_title"], int(row["count_views"])))
+        else:
+            for line in handle:
+                parts = line.split()
+                if len(parts) < 3:
+                    continue
+                try:
+                    rows.append((parts[0], parts[1], int(parts[2])))
+                except ValueError:
+                    continue
+
+    selected = [
+        (code, title, views)
+        for code, title, views in rows
+        if (domain is None or domain == "all" or code == domain)
+        and views > 0
+        and title not in SKIP_TITLES
+        and not title.startswith(SKIP_PREFIXES)
+    ]
+    selected.sort(key=lambda item: (-item[2], item[1]))
+    selected = selected[:limit]
+    if not selected:
+        raise ValueError(f"no usable pageviews rows in {path} for domain {domain!r}")
+
+    keys = [f"{code}:{title}" for code, title, _ in selected]
+    counts = np.array([views for _, _, views in selected], dtype=float)
+    popularity = counts / counts.sum()
+    return keys, popularity
+
+
 def owner_maps(keys, ring_vnodes):
     """key -> node before and after the scale-out, for each routing strategy."""
     ring = HashRing(NODES, vnodes=ring_vnodes)
@@ -223,10 +306,14 @@ def replay(requests, before, after, config):
 
 
 # Replay one skewed workload under both routing strategies.
-def simulate_cache(keys, config):
+def simulate_cache(keys, config, popularity=None):
     rng = np.random.default_rng(config.seed)
-    popularity = 1 / np.arange(1, len(keys) + 1) ** config.zipf_exponent
-    popularity /= popularity.sum()
+    if popularity is None:
+        popularity = 1 / np.arange(1, len(keys) + 1) ** config.zipf_exponent
+        popularity /= popularity.sum()
+    else:
+        popularity = np.asarray(popularity, dtype=float)
+        popularity = popularity / popularity.sum()
     requests = rng.choice(keys, size=config.num_requests, p=popularity)
 
     frames, remapped = [], {}
@@ -350,7 +437,34 @@ def run(config, output_dir):
     config.validate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    keys = [f"user:{i}" for i in range(config.num_keys)]
+
+    if config.dataset_path is not None:
+        keys, popularity = load_pageviews(
+            config.dataset_path, domain=config.dataset_domain, limit=config.dataset_limit)
+        source = str(config.dataset_path)
+        workload = "Wikipedia Pageviews (observed counts)"
+    else:
+        keys = [f"user:{i}" for i in range(config.num_keys)]
+        popularity = None
+        source = "synthetic rank-popularity (Zipf)"
+        workload = "synthetic Zipf"
+
+    manifest = {
+        "workload": workload,
+        "source": source,
+        "domain": config.dataset_domain if config.dataset_path else None,
+        "num_keys": len(keys),
+        "num_requests": config.num_requests,
+        "scale_out_at": config.scale_out_at,
+        "node_capacity": config.node_capacity,
+        "ring_vnodes": config.ring_vnodes,
+        "zipf_exponent": config.zipf_exponent if popularity is None else None,
+        "vnode_settings": list(config.vnode_settings),
+        "window": config.window,
+        "seed": config.seed,
+        "nodes": NODES + [NEW_NODE],
+    }
+    (output_dir / "run_config.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
     with plt.rc_context(CHART_STYLE):
         distribution = key_distribution(keys, config.vnode_settings)
@@ -359,7 +473,7 @@ def run(config, output_dir):
         stats.to_csv(output_dir / "uniformity.csv", index=False)
         plot_distribution(distribution, stats, output_dir / "key_distribution.png")
 
-        log, remapped = simulate_cache(keys, config)
+        log, remapped = simulate_cache(keys, config, popularity)
         summary = hit_miss_summary(log, remapped, config)
         summary.to_csv(output_dir / "hit_miss_summary.csv", index=False)
         plot_hit_miss(summary, output_dir / "hit_miss_ratio.png")
@@ -391,6 +505,14 @@ def parse_args(argv=None):
                         help="random seed for the workload (default: %(default)s)")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR,
                         help="where to write CSVs and charts (default: %(default)s)")
+    parser.add_argument("--dataset", type=Path, default=None,
+                        help="Wikimedia pageviews .gz dump or prepared CSV "
+                             "(replaces synthetic keys and Zipf popularity)")
+    parser.add_argument("--dataset-domain", default="en",
+                        help="domain_code to keep from a pageviews dump, or 'all' "
+                             "(default: %(default)s, i.e. en.wikipedia.org)")
+    parser.add_argument("--dataset-limit", type=int, default=defaults.dataset_limit,
+                        help="top articles by view count to keep (default: %(default)s)")
     args = parser.parse_args(argv)
 
     config = Config(
@@ -402,6 +524,9 @@ def parse_args(argv=None):
         ring_vnodes=args.ring_vnodes,
         window=args.window,
         seed=args.seed,
+        dataset_path=args.dataset,
+        dataset_domain=args.dataset_domain,
+        dataset_limit=args.dataset_limit,
     )
     try:
         config.validate()
@@ -419,7 +544,9 @@ def main(argv=None):
         print(f"error: could not write to {output_dir}: {error}", file=sys.stderr)
         return 1
 
-    print(f"Key distribution: {config.num_keys:,} keys across {len(NODES)} nodes")
+    source = str(config.dataset_path) if config.dataset_path else "synthetic Zipf workload"
+    print(f"Workload: {source}")
+    print(f"Key distribution across {len(NODES)} nodes")
     print(distribution.pivot(index="vnodes", columns="node", values="keys").to_string())
     print("\nUniformity")
     print(stats.round(2).to_string(index=False))
@@ -428,3 +555,7 @@ def main(argv=None):
     print(summary.round(4).to_string(index=False))
     print(f"\nWrote charts and CSVs to {output_dir}")
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

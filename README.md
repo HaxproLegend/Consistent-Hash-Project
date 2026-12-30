@@ -2,33 +2,47 @@
 
 **Project ID:** PST_AD_157 · **Track:** Application Development (stretch)
 
-This educational project shows how a cache assigns keys to servers and how ownership changes when a server joins or leaves. It includes an interactive browser demo and a Python simulation. It is not a production cache service.
+This educational project shows how a cache assigns keys to servers and how ownership changes when a server joins or leaves. It includes an interactive browser demo and a Python simulation that can run either a synthetic Zipf workload or a documented Wikimedia Pageviews sample. It is not a production cache service.
 
 ## Project status
 
 - [x] Interactive browser demo with ring view, node controls, key lookup, virtual nodes, distribution charts, and a cache simulation
-- [x] Python model for key distribution, remapping, and a synthetic cache workload
-- [ ] Identify and document the Wikipedia Pageviews Request Sample Dataset and its permitted use
-- [ ] Connect the documented dataset to the analysis
-- [ ] Review reproducible results and assess the 90% hit-ratio target
-- [ ] Prepare the report, presentation, and GitHub Pages deployment
+- [x] Python model for key distribution, remapping, and a cache workload
+- [x] Identify and document the Wikipedia Pageviews Request Sample Dataset and its permitted use (`docs/DATASET.md`)
+- [x] Connect the documented dataset to the analysis (`--dataset`, bundled CC0 sample in `simulation/data/`)
+- [x] Review reproducible results and assess the 90% hit-ratio target (`docs/RESULTS.md`)
+- [x] Prepare the report (`docs/REPORT.md`), presentation (`frontend/presentation.html`), and GitHub Pages deployment (`.github/workflows/pages.yml`, `docs/DEPLOYMENT.md`)
 
-The Python simulation currently uses synthetic keys and a synthetic popularity-skewed request workload. It does not yet use the Wikipedia dataset. Record the settings and re-run the analysis before using its numbers in the final report.
+The default run still uses synthetic keys and a synthetic popularity-skewed request workload so the browser and Python models stay fast and easy to compare. The measured numbers in `docs/RESULTS.md` come from recorded runs; do not quote a 90% hit-ratio claim without stating the workload, capacity, and window it applies to.
+
+## Deliverables
+
+| Deliverable | Location |
+| --- | --- |
+| Interactive browser demo | `frontend/index.html` |
+| Slide presentation (12 slides, keyboard navigation, print-to-PDF) | `frontend/presentation.html` |
+| Project overview / feature documentation | `frontend/project.html` |
+| Full project report | `docs/REPORT.md` |
+| Reproducible results & 90% target assessment | `docs/RESULTS.md` |
+| Dataset provenance, license & preprocessing | `docs/DATASET.md` |
+| GitHub Pages deployment guide | `docs/DEPLOYMENT.md` |
+| Team workflow notes | `docs/TEAM_WORKFLOW.md` |
 
 ## Project layout
 
 ```text
 frontend/                         Browser demo and its JavaScript modules
-  assets/css/                     Demo styles
+  assets/css/                     Demo and docs styles (charcoal / lime)
   assets/img/                     Theme icons
   js/                             Hash ring, browser logic, and cache simulation
   tests/                          JavaScript tests and shared hash vectors
   vendor/                         Local Bootstrap stylesheet
 simulation/                       Python hash ring and cache analysis
-  data/                           Dataset source and preprocessing notes
+  data/                           Documented CC0 pageviews sample
   results/                        Generated charts and CSVs (ignored by Git)
   tests/                          Python checks and shared hash vectors
-docs/                             Team workflow notes
+docs/                             Report, dataset, results, deployment, workflow notes
+.github/workflows/pages.yml       GitHub Pages deployment workflow
 prototypes/expanded-dashboard/    Early preserved dashboard design
 ```
 
@@ -40,7 +54,7 @@ Open `frontend/index.html` in a browser. To serve it locally from the project ro
 npm start
 ```
 
-Then visit `http://localhost:8000`. The project overview is at `frontend/project.html`.
+Then visit `http://localhost:8000`. The project overview is at `frontend/project.html` and the slide presentation is at `frontend/presentation.html` (use ← / → or Space; Print → Save as PDF for a handout).
 
 ## Run the Python simulation
 
@@ -52,17 +66,29 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 python -m pip install -r simulation/requirements.txt
 ```
 
-Run the analysis:
+Run the analysis (synthetic default):
 
 ```bash
-python simulation/cache_simulation.py
+npm run simulation
+# or: python simulation/cache_simulation.py
 ```
 
-It writes charts and CSV files to `simulation/results/`. The default run uses 10,000 synthetic keys, four cache nodes before scale-out, a fifth node joining halfway through 60,000 requests, and a least-recently-used cache model. Use `python simulation/cache_simulation.py --help` to see the options.
+It writes charts, CSVs and `run_config.json` to `simulation/results/`. The default run uses 10,000 synthetic keys, four cache nodes before scale-out, a fifth node joining halfway through 60,000 requests, and a least-recently-used cache model. Use `python simulation/cache_simulation.py --help` to see all options.
+
+To run on the documented CC0 Wikipedia Pageviews sample:
+
+```bash
+python simulation/cache_simulation.py \
+  --dataset simulation/data/pageviews_sample.csv \
+  --dataset-domain ar --capacity 50 \
+  --output-dir simulation/results/dataset
+```
+
+Full dataset provenance, licensing and commands for a complete hourly Wikimedia dump are in `docs/DATASET.md`.
 
 ## Tests
 
-With Node.js 18 or newer, run the browser model checks with `npm test`. With the Python environment activated, run `npm run test:python`.
+With Node.js 18 or newer, run the browser model checks with `npm test`. Run `npm run test:python` for the Python checks (uses `.venv/bin/python` when present, otherwise `python3`). Both suites share `frontend/tests/vectors.json` to guarantee that the browser and Python hash rings agree.
 
 ## Model notes
 
@@ -79,4 +105,4 @@ With Node.js 18 or newer, run the browser model checks with `npm test`. With the
 4. Open a pull request so the other teammate can review it before it is merged.
 5. Avoid editing the same file at the same time. If Git reports a conflict, agree on the final content together before committing the resolution.
 
-Never commit `.venv/`, private data, or generated result files. Add only data that the dataset terms permit you to share.
+Never commit `.venv/`, private data, or generated result files. Add only data that the dataset terms permit you to share. The bundled `simulation/data/pageviews_sample.csv` is CC0.

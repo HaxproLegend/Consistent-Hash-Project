@@ -1,6 +1,7 @@
 # Tests for the Python analysis script.
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -105,6 +106,38 @@ class SimulationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             _, _, again = sim.run(SMALL, tmp)
         self.assertTrue(again.equals(self.summary))
+
+
+class DatasetTest(unittest.TestCase):
+    def test_loads_prepared_csv_and_normalises_popularity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.csv"
+            path.write_text(
+                "domain_code,page_title,count_views,total_response_size\n"
+                "en,Alpha,30,100\n"
+                "en,Beta,10,100\n"
+                "en,Main_Page,999,100\n"
+                "en,Special:Search,500,100\n"
+                "fr,Gamma,400,100\n"
+            )
+            keys, popularity = sim.load_pageviews(path, limit=10)
+        self.assertEqual(keys, ["en:Alpha", "en:Beta"])
+        self.assertAlmostEqual(popularity.sum(), 1.0)
+        self.assertAlmostEqual(popularity[0], 0.75)
+
+    def test_dataset_config_runs_end_to_end(self):
+        path = ROOT / "simulation" / "data" / "pageviews_sample.csv"
+        self.assertTrue(path.is_file(), "documented sample dataset is missing")
+        config = sim.Config(
+            num_requests=4_000, scale_out_at=2_000, node_capacity=60,
+            window=200, dataset_path=path, dataset_domain="ar", dataset_limit=200,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            distribution, _, summary = sim.run(config, tmp)
+            manifest = json.loads((Path(tmp) / "run_config.json").read_text())
+        self.assertEqual(len(distribution["vnodes"].unique()), len(config.vnode_settings))
+        self.assertEqual(manifest["workload"], "Wikipedia Pageviews (observed counts)")
+        self.assertEqual(len(summary), 4)
 
 
 if __name__ == "__main__":

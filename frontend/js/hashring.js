@@ -6,7 +6,7 @@
   const RING_SIZE = 2 ** 32;
   const encoder = new TextEncoder();
 
-  // 32-bit hash: FNV-1a plus the MurmurHash3 finalizer (same as analysis/hashring.py).
+  // 32-bit hash: FNV-1a plus the MurmurHash3 finalizer (same as simulation/hashring.py).
   function hash32(str) {
     let h = 0x811c9dc5;
     for (const byte of encoder.encode(str)) {

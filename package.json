@@ -9,7 +9,7 @@
   "scripts": {
     "start": "python3 -m http.server 8000 --directory frontend",
     "test": "node --test frontend/tests/",
-    "test:python": "python3 -m unittest discover -s simulation/tests -v",
-    "simulation": "python3 simulation/cache_simulation.py"
+    "test:python": "sh -c 'if [ -x .venv/bin/python ]; then .venv/bin/python -m unittest discover -s simulation/tests -v; else python3 -m unittest discover -s simulation/tests -v; fi'",
+    "simulation": "sh -c 'if [ -x .venv/bin/python ]; then .venv/bin/python simulation/cache_simulation.py; else python3 simulation/cache_simulation.py; fi'"
   }
 }

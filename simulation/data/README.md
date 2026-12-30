@@ -1,1 +1,5 @@
-Place the project dataset here only after recording its source, version, usage terms, relevant columns, and preprocessing in the root `../../README.md` or in `../../docs/`. Keep large or restricted data out of Git; commit a small documented sample only if permitted.
+# Dataset directory
+
+`pageviews_sample.csv` is a small CC0 sample from the Wikimedia Analytics Pageviews dump. See `../../docs/DATASET.md` for source, license, exact provenance, preprocessing steps and reproduction commands, or `../../docs/RESULTS.md` for the measured results.
+
+Keep full hourly dumps and generated result files out of Git.

@@ -25,4 +25,5 @@ Coordinate before editing shared files such as the README. Do not share account 
 - Re-run the simulation from a clean environment and retain its configuration and CSV results.
 - Keep synthetic previews distinct from dataset-based measurements.
 - Do not claim the 90% hit-ratio target was met unless the measured result supports it.
-- GitHub Pages can host the static browser demo; run the Python analysis separately.
+- The completed report (`docs/REPORT.md`), results (`docs/RESULTS.md`), dataset documentation (`docs/DATASET.md`) and slide deck (`frontend/presentation.html`) are the publication baseline.
+- GitHub Pages deploys `frontend/` automatically from `main` via `.github/workflows/pages.yml`; see `docs/DEPLOYMENT.md`. Run the Python analysis separately and, if publishing its charts, copy selected files into `frontend/assets/results/` first.
