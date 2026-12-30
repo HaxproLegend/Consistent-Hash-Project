@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Documentation: a distributed cache with consistent hashing, its features and how to run it.">
+  <title>Distributed Cache with Consistent Hashing · Docs</title>
+  <!-- Bootstrap is loaded from the project folder, so the page works offline -->
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <style>
+    /* Page colours */
+    :root {
+      --ink: #1f2937;
+      --muted: #5b6678;
+      --line: #e5e7eb;
+      --brand: #1d4ed8;
+      --tint: #f3f5fa;
+      --bar: 52px;
+    }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 12px); }
+    body {
+      background: white;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      padding-top: var(--bar);
+    }
+    /* Fixed top bar */
+    .topbar {
+      background: white;
+      border-bottom: 1px solid var(--line);
+      min-height: var(--bar);
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    .topbar .navbar-brand { font-size: 16px; font-weight: 700; color: var(--ink); }
+    .topbar .tag { color: var(--muted); font-size: 13px; }
+    /* Two columns: contents list and the document */
+    .layout {
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 32px;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    /* Contents list */
+    .toc {
+      position: sticky;
+      top: var(--bar);
+      align-self: start;
+      max-height: calc(100vh - var(--bar));
+      overflow-y: auto;
+      padding: 18px 0;
+      border-right: 1px solid var(--line);
+      font-size: 14px;
+    }
+    .toc-title {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .toc a {
+      display: block;
+      padding: 3px 12px 3px 0;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .toc a:hover { color: var(--brand); }
+    .toc a.sub { padding-left: 14px; color: var(--muted); font-size: 13px; }
+    /* Document text */
+    .doc { padding: 18px 0 32px; }
+    .doc h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+    .doc h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 26px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    .doc h3 { font-size: 16px; font-weight: 700; margin: 18px 0 4px; }
+    .doc p { margin-bottom: 8px; }
+    .doc ul, .doc ol { margin-bottom: 8px; padding-left: 20px; }
+    .doc li { margin-bottom: 2px; }
+    .lead-line { color: var(--muted); margin-bottom: 0; }
+    /* Tables */
+    .doc table { width: 100%; margin-bottom: 10px; font-size: 14px; border-collapse: collapse; }
+    .doc th, .doc td { padding: 6px 10px; border: 1px solid var(--line); vertical-align: top; text-align: left; }
+    .doc th { background: var(--tint); font-weight: 600; white-space: nowrap; }
+    .table-wrap { overflow-x: auto; }
+    /* "Try it" note under each feature */
+    .try {
+      border-left: 3px solid var(--brand);
+      background: var(--tint);
+      padding: 5px 10px;
+      font-size: 14px;
+    }
+    /* Inline code and command blocks */
+    code {
+      background: var(--tint);
+      color: #4338ca;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      overflow-x: auto;
+      margin-bottom: 10px;
+    }
+    pre code { background: none; color: inherit; padding: 0; white-space: pre; }
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding-top: 10px; margin-top: 26px; }
+    /* Phones and small tablets: contents list moves above the document */
+    @media (max-width: 767.98px) {
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 14px; }
+      .doc th { white-space: normal; }
+      .toc {
+        position: static;
+        max-height: none;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 12px 0;
+        columns: 2;
+      }
+      .toc-title { column-span: all; }
+      .toc a.sub { display: none; }
+      .doc h1 { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fixed top bar -->
+  <nav class="navbar fixed-top topbar">
+    <div class="container-fluid flex-nowrap" style="max-width: 1080px; padding: 0 20px">
+      <a class="navbar-brand text-truncate me-2" href="#top">Consistent Hashing Cache <span class="tag fw-normal">Docs</span></a>
+      <a class="btn btn-primary btn-sm flex-shrink-0" href="index.html">Open demo</a>
+    </div>
+  </nav>
+
+  <div class="layout" id="top">
+
+    <!-- Contents -->
+    <nav class="toc" aria-label="Contents">
+      <div class="toc-title">Contents</div>
+      <a href="#summary">Project Summary</a>
+      <a href="#problem">Problem and Solution</a>
+      <a href="#results">Results</a>
+      <a href="#features">Features</a>
+      <a class="sub" href="#f-ring">Hashing Ring</a>
+      <a class="sub" href="#f-servers">Server Management</a>
+      <a class="sub" href="#f-compare">Hashing Comparison</a>
+      <a class="sub" href="#f-keys">Keys per Server</a>
+      <a class="sub" href="#f-vnodes">Virtual Nodes</a>
+      <a class="sub" href="#f-lookup">Key Lookup</a>
+      <a class="sub" href="#f-sim">Cache Simulation</a>
+      <a class="sub" href="#f-responsive">Responsive Design</a>
+      <a class="sub" href="#f-theme">Theme Support</a>
+      <a href="#run">How to Run</a>
+      <a href="#files">Project Files</a>
+    </nav>
+
+    <!-- Document -->
+    <main class="doc">
+      <h1>Distributed Cache with Consistent Hashing</h1>
+      <p class="lead-line">
+        An interactive demo of how a cache spreads keys across servers, and
+        what happens when a server is added or removed.
+      </p>
+
+      <!-- Project Summary -->
+      <h2 id="summary">Project Summary</h2>
+      <p>
+        A small web page that shows how a cache decides which server stores
+        each key. You can add or remove a server and watch which keys move.
+        A live simulation shows the effect on the cache hit rate.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Made for</th><td>Teams who run several cache servers in front of a database</td></tr>
+          <tr><th>Built with</th><td>HTML, CSS, JavaScript, Bootstrap 5, Python 3 (pandas, matplotlib)</td></tr>
+          <tr><th>Needs</th><td>A web browser. Python and Node are only needed for the analysis and tests.</td></tr>
+        </table>
+      </div>
+
+      <!-- Problem and Solution -->
+      <h2 id="problem">Problem and Solution</h2>
+      <h3>The problem</h3>
+      <p>
+        The simple way to pick a server is <code>hash(key) mod N</code>, where
+        <code>N</code> is the number of servers. It works until <code>N</code>
+        changes. Add one server and almost every key moves. The cache is
+        suddenly empty and all the traffic hits the database.
+      </p>
+      <h3>The solution</h3>
+      <p>
+        Consistent hashing places the servers and the keys on a ring. Each key
+        goes to the next server clockwise. When a server is added, only the
+        keys next to it move. Everything else stays where it was, so the cache
+        stays warm.
+      </p>
+
+      <!-- Results -->
+      <h2 id="results">Results</h2>
+      <p>Going from 4 servers to 5, with the same keys and the same traffic:</p>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Method</th><th>Keys that moved</th><th>Cache hits right after</th></tr>
+          <tr><td>Consistent hashing</td><td>about 20%</td><td>about 86%</td></tr>
+          <tr><td>Simple <code>mod N</code></td><td>about 80%</td><td>about 70%</td></tr>
+        </table>
+      </div>
+
+      <!-- Features -->
+      <h2 id="features">Features</h2>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Feature</th><th>What it does</th></tr>
+          <tr><td><a href="#f-ring">Hashing Ring</a></td><td>Shows every server and key on one ring</td></tr>
+          <tr><td><a href="#f-servers">Server Management</a></td><td>Add or remove a server and see which keys move</td></tr>
+          <tr><td><a href="#f-compare">Hashing Comparison</a></td><td>Compares consistent hashing with simple <code>mod N</code></td></tr>
+          <tr><td><a href="#f-keys">Keys per Server</a></td><td>Shows how evenly the keys are shared</td></tr>
+          <tr><td><a href="#f-vnodes">Virtual Nodes</a></td><td>Gives each server many points on the ring</td></tr>
+          <tr><td><a href="#f-lookup">Key Lookup</a></td><td>Finds the server for any key you type</td></tr>
+          <tr><td><a href="#f-sim">Cache Simulation</a></td><td>Charts the hit rate when a fifth server joins</td></tr>
+          <tr><td><a href="#f-responsive">Responsive Design</a></td><td>Works on phones, tablets and desktops</td></tr>
+          <tr><td><a href="#f-theme">Theme Support</a></td><td>Light and dark modes</td></tr>
+        </table>
+      </div>
+
+      <h3 id="f-ring">Hashing Ring</h3>
+      <ul>
+        <li>The outer band shows the part of the ring each server owns.</li>
+        <li>Each dot is a key, coloured by the server that stores it.</li>
+        <li>Hover a dot to see the key and its hash.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> hover any dot on the ring.</p>
+
+      <h3 id="f-servers">Server Management</h3>
+      <ul>
+        <li>Keys that moved are made bigger and outlined.</li>
+        <li>A table lists each moved key with its old and new server.</li>
+        <li>Supports 1 to 8 servers.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> click <strong>Add node</strong>, or the × on a server chip.</p>
+
+      <h3 id="f-compare">Hashing Comparison</h3>
+      <ul>
+        <li>Keys moved with consistent hashing.</li>
+        <li>Keys that simple <code>mod N</code> would have moved.</li>
+        <li>The best possible result, for reference.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> add a server and read the three numbers under "Last topology change".</p>
+
+      <h3 id="f-keys">Keys per Server</h3>
+      <ul>
+        <li>Count and share of keys for each server.</li>
+        <li>How far each server is from a perfectly even split.</li>
+        <li>Spread figures such as standard deviation.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> click <strong>Generate a new key set</strong>.</p>
+
+      <h3 id="f-vnodes">Virtual Nodes</h3>
+      <ul>
+        <li>Slider from 1 to 256 points per server.</li>
+        <li>More points usually means a more even split.</li>
+        <li>A chart compares every setting side by side.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> drag the slider up and watch the bars even out.</p>
+
+      <h3 id="f-lookup">Key Lookup</h3>
+      <ul>
+        <li>Shows the key's hash and its position on the ring.</li>
+        <li>Draws an arrow from the key to its server.</li>
+        <li>Updates as you type.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> type <code>session:9f2c</code> in the lookup box.</p>
+
+      <h3 id="f-sim">Cache Simulation</h3>
+      <ul>
+        <li>Runs 60,000 requests and adds a fifth server part way.</li>
+        <li>Line chart of the hit rate over time for both methods.</li>
+        <li>Hit vs. miss bars before and after the change.</li>
+        <li>Sliders for cache size, timing and traffic pattern.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> press <strong>Replay</strong> or <strong>New workload</strong>.</p>
+
+      <h3 id="f-responsive">Responsive Design</h3>
+      <ul>
+        <li>Cards stack in one column on small screens.</li>
+        <li>The top bar stays fixed while you scroll.</li>
+        <li>Tap a chart to see its values.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> open the demo on your phone.</p>
+
+      <h3 id="f-theme">Theme Support</h3>
+      <ul>
+        <li>Follows your device setting by default.</li>
+        <li>One button switches between light and dark.</li>
+        <li>Your choice is remembered.</li>
+      </ul>
+      <p class="try"><strong>Try it:</strong> click the moon or sun icon in the top bar.</p>
+
+      <!-- How to Run -->
+      <h2 id="run">How to Run</h2>
+      <p>The demo needs no install. The Python analysis and the tests are optional.</p>
+
+      <h3>1. Open the demo</h3>
+      <p>Double-click <code>index.html</code>, or open <a href="index.html">the demo</a>. It works offline.</p>
+      <p>Or serve the folder and open <code>http://localhost:8080</code>:</p>
+      <pre><code>npm start</code></pre>
+
+      <h3>2. Run the Python analysis (optional)</h3>
+      <p>Repeats the experiment in Python and saves charts and CSV files in <code>analysis/output/</code>.</p>
+      <pre><code>cd analysis
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python3 cache_simulation.py</code></pre>
+
+      <h3>3. Run the tests (optional)</h3>
+      <p>The Python tests need the virtual environment from step 2.</p>
+      <pre><code>npm test
+npm run test:python</code></pre>
+
+      <!-- Quick Demo -->
+      <h2 id="demo">Quick Demo</h2>
+      <p>Four steps, about two minutes:</p>
+      <ol>
+        <li>Click <strong>Add node</strong>. Only a few keys move. Compare the three numbers on the right.</li>
+        <li>Drag <strong>Virtual nodes</strong> up. The "Keys per node" bars even out.</li>
+        <li>Type a key in <strong>Look up a key</strong> to trace it to its server.</li>
+        <li>Scroll to the simulation and press <strong>Replay</strong> to see the hit rate dip and recover.</li>
+      </ol>
+
+      <!-- Project Files -->
+      <h2 id="files">Project Files</h2>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Path</th><th>Contents</th></tr>
+          <tr><td><code>index.html</code></td><td>The demo page</td></tr>
+          <tr><td><code>project.html</code></td><td>This document</td></tr>
+          <tr><td><code>assets/css/</code></td><td>Styles</td></tr>
+          <tr><td><code>assets/img/</code></td><td>Theme icons (sun and moon)</td></tr>
+          <tr><td><code>js/</code></td><td>Hash ring, simulation and charts</td></tr>
+          <tr><td><code>vendor/</code></td><td>Bootstrap</td></tr>
+          <tr><td><code>analysis/</code></td><td>Python version and charts</td></tr>
+          <tr><td><code>tests/</code></td><td>JavaScript and Python tests</td></tr>
+        </table>
+      </div>
+
+      <footer>Distributed Cache with Consistent Hashing © 2026</footer>
+    </main>
+  </div>
+
+</body>
+</html>

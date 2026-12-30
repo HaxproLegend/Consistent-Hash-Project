@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Slide deck: Distributed Cache with Consistent Hashing — PST_AD_157">
+  <title>Consistent Hashing · Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0a; --surface: #111111; --border: #222222;
+      --accent: #e8ff00; --accent2: #ff4d00; --mint: #4de0c0; --violet: #c792ff;
+      --text: #f0f0f0; --muted: #666666; --secondary: #a5a5a5;
+      --mono: 'Space Mono', ui-monospace, Menlo, monospace;
+      --sans: 'Syne', system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: radial-gradient(ellipse at 50% -20%, rgba(104,108,114,.16), transparent 58%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px), var(--bg);
+      color: var(--text); font-family: var(--sans); overflow: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: .35;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    }
+    .deck { position: relative; height: 100vh; }
+    .slide {
+      position: absolute; inset: 0; display: none; flex-direction: column;
+      padding: clamp(1.5rem, 4vw, 4rem) clamp(1.25rem, 6vw, 6rem) 4.5rem;
+      overflow-y: auto; max-width: 1280px; margin: 0 auto;
+    }
+    .slide.active { display: flex; }
+    .kicker {
+      font-family: var(--mono); font-size: .68rem; font-weight: 700;
+      letter-spacing: .26em; text-transform: uppercase; color: var(--accent);
+      display: flex; align-items: center; gap: .8rem; margin-bottom: 1.25rem;
+    }
+    .kicker::before { content: ''; width: .45rem; height: .45rem; border: 1px solid var(--accent); transform: rotate(45deg); box-shadow: 0 0 10px rgba(232,255,0,.4); }
+    .kicker::after { content: ''; flex: 1; max-width: 4rem; height: 1px; background: var(--border); }
+    h1 { font-size: clamp(2.2rem, 5vw, 4.6rem); font-weight: 800; line-height: 1.02; letter-spacing: -.04em; }
+    h2 { font-size: clamp(1.6rem, 3.4vw, 3rem); font-weight: 800; line-height: 1.06; letter-spacing: -.035em; margin-bottom: 1.25rem; }
+    h2 .accent, h1 .accent { color: var(--accent); }
+    .lead { font-family: var(--mono); font-size: clamp(.74rem, 1.05vw, .92rem); line-height: 1.9; color: var(--secondary); max-width: 82ch; margin-top: 1rem; }
+    .grid { display: grid; gap: 1px; background: var(--border); border: 1px solid var(--border); margin-top: 1.25rem; }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cell { background: var(--surface); padding: clamp(.9rem, 2vw, 1.5rem); }
+    .cell .tag { font-family: var(--mono); font-size: .6rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+    .cell h3 { font-size: clamp(1rem, 1.8vw, 1.5rem); font-weight: 800; margin: .5rem 0; }
+    .cell p, li { font-family: var(--mono); font-size: clamp(.68rem, .9vw, .8rem); line-height: 1.8; color: var(--secondary); }
+    ul { padding-left: 1.15rem; }
+    li { margin-bottom: .35rem; }
+    strong { color: var(--text); }
+    .big { font-family: var(--sans); font-size: clamp(2.2rem, 4.5vw, 4rem); font-weight: 800; line-height: 1; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-family: var(--mono); font-size: clamp(.66rem, .9vw, .8rem); }
+    th, td { padding: .6rem .75rem; border: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface); color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    td { background: rgba(17,17,17,.7); color: var(--secondary); }
+    .good { color: var(--mint); font-weight: 700; }
+    .bad { color: var(--accent2); font-weight: 700; }
+    code { font-family: var(--mono); color: var(--accent); background: var(--surface); border: 1px solid var(--border); padding: .1rem .35rem; font-size: .85em; }
+    .note { margin-top: auto; padding-top: 1rem; font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .ring-diagram { width: min(340px, 42vw); align-self: center; margin-top: 1rem; }
+    .ring-diagram circle, .ring-diagram path { fill: none; stroke-width: 10; }
+    .ring-diagram text { fill: var(--muted); font: 11px var(--mono); }
+    .controls {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: .75rem clamp(1.25rem, 6vw, 6rem);
+      background: rgba(10,10,10,.9); border-top: 1px solid var(--border);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      font-family: var(--mono); font-size: .65rem; letter-spacing: .14em; text-transform: uppercase;
+    }
+    .controls a, .controls button {
+      border: 1px solid var(--border); border-radius: 2px; background: var(--surface);
+      color: var(--secondary); font: inherit; letter-spacing: inherit; text-transform: inherit;
+      padding: .45rem .8rem; text-decoration: none; cursor: pointer; transition: color .2s, border-color .2s, transform .2s;
+    }
+    .controls a:hover, .controls button:hover { color: var(--accent); border-color: var(--accent); transform: translateY(-2px); }
+    .controls button:disabled { opacity: .35; cursor: default; transform: none; }
+    .progress { position: fixed; top: 0; left: 0; height: 2px; background: var(--accent); z-index: 60; transition: width .25s ease; }
+    @media (max-width: 700px) {
+      .grid.cols-2, .grid.cols-3 { grid-template-columns: 1fr; }
+      table { font-size: .62rem; }
+      th, td { padding: .4rem; }
+    }
+    @media print {
+      body, .deck { overflow: visible; height: auto; }
+      .slide { position: relative; display: flex !important; break-after: page; min-height: 95vh; }
+      .controls, .progress { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="progress"></div>
+  <main class="deck" id="deck">
+
+    <section class="slide active">
+      <p class="kicker">PST_AD_157 // Application Development (stretch)</p>
+      <h1>Distributed Cache with<br><span class="accent">Consistent Hashing</span></h1>
+      <p class="lead">What moves when the cache tier changes size — and what that does to the hit ratio. An interactive browser demo, a verified Python model, and a documented CC0 Wikipedia dataset.</p>
+      <div class="grid cols-3">
+        <div class="cell"><div class="tag">Core result</div><div class="big">19.92%</div><p>of keys move when a 5th node joins, vs 79.61% with <code>hash mod N</code></p></div>
+        <div class="cell"><div class="tag">Verification</div><div class="big">45</div><p>automated JS + Python tests, plus shared hash vectors across both languages</p></div>
+        <div class="cell"><div class="tag">Real data</div><div class="big">CC0</div><p>Wikimedia Pageviews dump connected to the cache analysis</p></div>
+      </div>
+      <p class="note">Aranya Datta · 2026 · Press → / ← or Space to navigate</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">01 // The problem</p>
+      <h2><code>hash(key) mod N</code> breaks when <span class="accent">N changes</span></h2>
+      <div class="grid cols-2">
+        <div class="cell"><div class="tag">4 → 5 servers</div><div class="big">80%</div><p>of keys land on a different remainder and must be reloaded from the database. Roughly <code>1 − 1/N_new</code> of the keyspace moves on every resize.</p></div>
+        <div class="cell"><div class="tag">Consequence</div><div class="big">cold miss storm</div><p>Caches are suddenly empty while traffic surges to the origin. Scaling out — the normal operation — becomes the most dangerous moment.</p></div>
+      </div>
+      <p class="lead">Goal: add or remove a node and move only the keys that <strong>must</strong> move, keeping the rest of the cache warm.</p>
+      <p class="note">Karger et al., STOC 1997 · Consistent Hashing and Random Trees</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">02 // The idea</p>
+      <h2>One ring for <span class="accent">nodes and keys</span></h2>
+      <div class="grid cols-2">
+        <div class="cell">
+          <div class="tag">Rule</div>
+          <h3>First node clockwise</h3>
+          <ul>
+            <li>Hash every node and every key onto the same 32-bit circle (<code>2^32</code> positions).</li>
+            <li>A key belongs to the first virtual node clockwise from its hash, wrapping to 0.</li>
+            <li>Adding a node takes over only the arc immediately preceding it.</li>
+          </ul>
+        </div>
+        <div class="cell" style="display:flex;align-items:center;justify-content:center;">
+          <svg class="ring-diagram" viewBox="0 0 360 360" role="img" aria-label="Hash ring diagram">
+            <circle cx="180" cy="180" r="130" stroke="#222"/>
+            <path d="M180 50 A130 130 0 0 1 310 180" stroke="#e8ff00"/>
+            <path d="M310 180 A130 130 0 0 1 180 310" stroke="#ff4d00"/>
+            <path d="M180 310 A130 130 0 0 1 50 180" stroke="#4de0c0"/>
+            <path d="M50 180 A130 130 0 0 1 180 50" stroke="#7aa2ff"/>
+            <text x="180" y="40" text-anchor="middle">0</text>
+            <text x="180" y="185" text-anchor="middle" fill="#e8ff00" style="font-size:20px;font-family:Syne">1/(N+1)</text>
+            <text x="180" y="205" text-anchor="middle" fill="#666">≈ 20% moves</text>
+          </svg>
+        </div>
+      </div>
+      <p class="note">Expected movement on adding one node to N = 4: 1/5 = 20%</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">03 // Load balance</p>
+      <h2>Virtual nodes <span class="accent">even out the arcs</span></h2>
+      <table>
+        <tr><th>Virtual nodes / node</th><th>Coeff. of variation</th><th>max ÷ mean</th><th>chi-square</th></tr>
+        <tr><td>1</td><td>45.03%</td><td>1.35</td><td>2027.54</td></tr>
+        <tr><td>10</td><td>36.21%</td><td>1.63</td><td>1310.92</td></tr>
+        <tr><td>50</td><td>13.01%</td><td>1.16</td><td>169.20</td></tr>
+        <tr><td><strong>150</strong></td><td class="good">7.10%</td><td class="good">1.09</td><td class="good">50.37</td></tr>
+      </table>
+      <p class="lead">Each physical node <code>id</code> gets <code>v</code> ring positions <code>hash32("id#r")</code>. More positions average out random arc sizes; 150 vnodes bring the spread down to 7.1% on 10,000 keys. A finite sample never guarantees exactly <code>1/N</code>.</p>
+      <p class="note">Measured with default synthetic keys · simulation/results/uniformity.csv</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">04 // Implementation</p>
+      <h2>One hash contract, <span class="accent">two languages</span></h2>
+      <div class="grid cols-2">
+        <div class="cell"><div class="tag">Algorithm</div><h3>FNV-1a + Murmur3 finalizer</h3><p>Deterministic 32-bit hash over UTF-8 bytes, used identically in <code>frontend/js/hashring.js</code> and <code>simulation/hashring.py</code>. Binary-search lookup on a sorted virtual-node array.</p></div>
+        <div class="cell"><div class="tag">Parity guarantee</div><h3>Shared test vectors</h3><p><code>vectors.json</code> pins 8 hash values (including <code>"héllo"</code>, <code>"键"</code>, <code>"🙂 emoji key"</code>) and 40 ring + modulo owners. Both test suites read the same file, so drift is caught immediately.</p></div>
+      </div>
+      <p class="lead">Pure logic modules are separated from DOM code, so the browser simulation and Python analysis can be tested independently and compared directly.</p>
+      <p class="note">23 JS tests + 22 Python tests · all passing</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">05 // Interactive demo</p>
+      <h2>See ownership <span class="accent">change in real time</span></h2>
+      <div class="grid cols-3">
+        <div class="cell"><div class="tag">Ring</div><h3>Topology</h3><p>Add/remove 1–8 nodes; moved keys enlarge and outline; arcs and legend update live.</p></div>
+        <div class="cell"><div class="tag">Lookup</div><h3>Trace a key</h3><p>Type any key to see its hash and a clockwise arrow to the owning virtual node.</p></div>
+        <div class="cell"><div class="tag">Simulation</div><h3>Live charts</h3><p>60,000 skewed requests, LRU caches, sliders for capacity, scale-out point, skew and vnodes.</p></div>
+      </div>
+      <p class="lead">Static HTML/CSS/JS — no build step, no CDN dependency, works offline. Charcoal/lime design language shared with the project documentation and slide deck.</p>
+      <p class="note">frontend/index.html · frontend/project.html</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">06 // Method</p>
+      <h2>Controlled <span class="accent">A/B experiment</span></h2>
+      <div class="grid cols-2">
+        <div class="cell"><div class="tag">Setup</div><ul>
+          <li>10,000 keys · 4 → 5 cache nodes · <code>cache-5</code> joins at request 30,000 of 60,000</li>
+          <li>1,000 LRU entries per node · 150 vnodes · Zipf exponent 1.1 · seed 42</li>
+          <li>Same request sequence fed to both routing strategies</li>
+        </ul></div>
+        <div class="cell"><div class="tag">Measurements</div><ul>
+          <li>Key movement fraction on scale-out</li>
+          <li>Keys-per-node CV and chi-square for uniformity</li>
+          <li>Hit/miss counts in warmed steady state and the 2,000 requests after scale-out</li>
+          <li>Whole-period averages to separate cold misses from steady state</li>
+        </ul></div>
+      </div>
+      <p class="lead">Optional real workload: observed <code>count_views</code> from a Wikimedia Pageviews dump normalised into a request probability vector via <code>--dataset</code>.</p>
+      <p class="note">simulation/cache_simulation.py · run_config.json records every run</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">07 // Results · synthetic</p>
+      <h2>Consistent hashing <span class="accent">preserves the cache</span></h2>
+      <table>
+        <tr><th>Strategy</th><th>Keys remapped</th><th>Steady state</th><th>First 2,000 after scale-out</th><th>Whole post-scale-out</th></tr>
+        <tr><td><strong>Consistent hashing</strong></td><td class="good">19.92%</td><td>90.89%</td><td class="good">86.25%</td><td class="good">90.88%</td></tr>
+        <tr><td><code>hash mod N</code></td><td class="bad">79.61%</td><td>91.01%</td><td class="bad">71.30%</td><td>86.83%</td></tr>
+      </table>
+      <div class="grid cols-2">
+        <div class="cell"><div class="tag">Movement</div><div class="big">19.92% ≈ 1/5</div><p>Matches the theoretical minimum for a 4 → 5 node addition, versus 79.61% ≈ 4/5 for modulo.</p></div>
+        <div class="cell"><div class="tag">Immediate hit ratio</div><div class="big">+14.95 pp</div><p>Consistent hashing preserves 14.95 percentage points more hits in the 2,000 requests right after the change.</p></div>
+      </div>
+      <p class="note">Both strategies warm up identically (85.94% / 85.98% over all 30,000 pre-change requests)</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">08 // Results · real data</p>
+      <h2>Wikimedia Pageviews <span class="accent">(CC0)</span></h2>
+      <div class="grid cols-2">
+        <div class="cell"><div class="tag">Source &amp; license</div><h3>Public hourly dumps</h3><p><code>dumps.wikimedia.org/other/pageviews/</code> · 4 space-separated fields: <code>domain_code page_title count_views total_response_size</code>. Dedicated to the public domain under <strong>CC0 1.0</strong>. Bundled sample: 300 real <code>ar</code> articles from <code>pageviews-20261201-120000.gz</code>.</p></div>
+        <div class="cell"><div class="tag">Measured (capacity 50/node)</div><table>
+          <tr><th>Strategy</th><th>Remapped</th><th>Steady</th><th>After</th></tr>
+          <tr><td>Consistent</td><td class="good">15.38%</td><td>76.11%</td><td class="good">83.20%</td></tr>
+          <tr><td>Modulo</td><td class="bad">79.60%</td><td>76.57%</td><td>81.30%</td></tr>
+        </table></div>
+      </div>
+      <p class="lead">Movement advantage holds on real popularity, while hit ratios drop below 90% because 50 entries per node cannot hold the popular set — and adding a node also adds 50 total cache slots.</p>
+      <p class="note">docs/DATASET.md · docs/RESULTS.md</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">09 // Target assessment</p>
+      <h2>90% hit ratio: <span class="accent">when is it true?</span></h2>
+      <table>
+        <tr><th>Condition</th><th>Consistent</th><th>Modulo</th><th>≥ 90%?</th></tr>
+        <tr><td>Synthetic, warmed steady state</td><td>90.89%</td><td>91.01%</td><td class="good">Yes (both)</td></tr>
+        <tr><td>Synthetic, initial cold warm-up</td><td>85.94%</td><td>85.98%</td><td class="bad">No</td></tr>
+        <tr><td>Synthetic, first 2,000 after scale-out</td><td>86.25%</td><td>71.30%</td><td class="bad">No</td></tr>
+        <tr><td>Synthetic, all post-scale-out</td><td>90.88%</td><td>86.83%</td><td class="good">Consistent only</td></tr>
+        <tr><td>CC0 sample, capacity 50</td><td>76.11% / 83.20%</td><td>76.57% / 81.30%</td><td class="bad">No</td></tr>
+      </table>
+      <p class="lead"><strong>Honest conclusion:</strong> 90% is met only for the warmed synthetic workload with generous cache capacity. It is not met during warm-up, immediately after scale-out, or on the capacity-constrained real-data sample. Ownership movement alone does not prove the target.</p>
+      <p class="note">docs/REPORT.md §7</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">10 // Verification</p>
+      <h2>Testing the <span class="accent">model, not just the UI</span></h2>
+      <div class="grid cols-3">
+        <div class="cell"><div class="tag">Shared vectors</div><div class="big">8 + 40</div><p>hash values + ring/modulo owners asserted identically in JavaScript and Python</p></div>
+        <div class="cell"><div class="tag">JavaScript</div><div class="big">23</div><p>binary search vs linear scan, wraparound, add/remove symmetry, LRU, Zipf, strategy comparison</p></div>
+        <div class="cell"><div class="tag">Python</div><div class="big">22</div><p>config validation, uniformity, reproducibility, CLI, dataset loader + end-to-end run</p></div>
+      </div>
+      <p class="lead">Browser verified in dark and light themes at desktop and mobile widths with zero console errors; topology controls, key lookup and chart replay all exercised.</p>
+      <p class="note">npm test · npm run test:python</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">11 // Conclusion</p>
+      <h2>What we built, and <span class="accent">what comes next</span></h2>
+      <div class="grid cols-2">
+        <div class="cell"><div class="tag">Delivered</div><ul>
+          <li>Verified consistent hash ring with virtual nodes in two languages</li>
+          <li>Interactive demo + docs + reproducible Python analysis</li>
+          <li>CC0 Wikimedia dataset pipeline and documented results</li>
+          <li>Report, presentation and GitHub Pages deployment</li>
+        </ul></div>
+        <div class="cell"><div class="tag">Future work</div><ul>
+          <li>Full multi-hour English Wikipedia trace + diurnal effects</li>
+          <li>Replication, hot-key handling and cache warm-up during rebalance</li>
+          <li>Origin load and tail latency, not just hit ratio</li>
+        </ul></div>
+      </div>
+      <p class="lead">Open the demo at <code>index.html</code> · full report in <code>docs/REPORT.md</code> · results in <code>docs/RESULTS.md</code> · dataset provenance in <code>docs/DATASET.md</code></p>
+      <p class="note">Thank you · Questions?</p>
+    </section>
+
+  </main>
+  <div class="controls">
+    <a href="index.html">← Open demo</a>
+    <div><span id="counter">01 / 11</span> · <span id="slideTitle">Title</span></div>
+    <div style="display:flex;gap:.5rem">
+      <button id="prev" type="button" aria-label="Previous slide">← Prev</button>
+      <button id="next" type="button" aria-label="Next slide">Next →</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const slides = [...document.querySelectorAll('.slide')];
+      const counter = document.getElementById('counter');
+      const label = document.getElementById('slideTitle');
+      const progress = document.getElementById('progress');
+      const prev = document.getElementById('prev');
+      const next = document.getElementById('next');
+      let index = 0;
+      function show(i) {
+        index = Math.max(0, Math.min(slides.length - 1, i));
+        slides.forEach((s, n) => s.classList.toggle('active', n === index));
+        counter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+        const k = slides[index].querySelector('.kicker');
+        label.textContent = k ? k.textContent.replace(/^\d+\s*\/\/\s*/, '') : 'Slide';
+        progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+        prev.disabled = index === 0;
+        next.disabled = index === slides.length - 1;
+        location.hash = `slide-${index + 1}`;
+      }
+      prev.addEventListener('click', () => show(index - 1));
+      next.addEventListener('click', () => show(index + 1));
+      document.addEventListener('keydown', (e) => {
+        if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); show(index + 1); }
+        if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); show(index - 1); }
+        if (e.key === 'Home') show(0);
+        if (e.key === 'End') show(slides.length - 1);
+      });
+      const initial = Number((location.hash.match(/slide-(\d+)/) || [])[1]) || 1;
+      show(initial - 1);
+    })();
+  </script>
+</body>
+</html>
